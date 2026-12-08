@@ -394,6 +394,7 @@ html, body { overflow-x: hidden; }
 @keyframes tkmove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .tk-track { animation: none; } .tk-win { overflow-x: auto; } }
 @media (max-width: 700px) { .tk-lab small { display: none; } }
+.wz .panel td,.wz .panel th,.page .panel td{white-space:normal;word-break:break-word}
 </style>
 <div id="root"></div>
 <script>
@@ -1926,7 +1927,7 @@ const NOTA = (() => {
   return d;
 })();
 const notaSave = () => safeLS.set(NOTA_LS, NOTA);
-const notaSet = (k, v) => { NOTA[k] = v; notaSave(); renderView(); };
+const notaSet = (k, v) => { NOTA[k] = v; if (k === "perfil") { applySel(true); } if (k === "sub") { N2.subAuto = false; n2Save(); } notaSave(); renderView(); };
 const P = () => NOTA.perfiles[NOTA.perfil];
 const nMontos = () => { const p = P(); const krf = NOTA.inv * p.krf, riesgo = NOTA.inv - krf, cap = riesgo * p.cap, der = riesgo * p.der, fut = der * p.fut, opc = der * p.opc; return { krf, riesgo, cap, der, fut, opc }; };
 const pctIn = (v, on, o = {}) => h("input", { type: "number", step: o.step || "0.01", value: +(v * 100).toFixed(4), style: "width:" + (o.w || 90) + "px", onchange: (e) => on(parseFloat(e.target.value) / 100) });
@@ -2035,14 +2036,14 @@ function capCalc() {
 }
 
 /* ---------- PÁGINA: MERCADO DE CAPITALES ---------- */
-function pageNotaCap() {
+function pageNotaCap_o() {
   const page = h("div", { class: "page" }); const c = capCalc(); const m = nMontos();
   page.append(h("div", { class: "hero" }, h("h1", null, "Mercado de capitales: México y EUA", h("small", null, "NOTA ESTRUCTURADA")), h("p", { class: "lead" }, "Emisoras mexicanas (benchmark IPC) y de NASDAQ (benchmark NASDAQ Composite). Volatilidad con STDEV de rendimientos diarios, beta con COVAR/VAR y VaR con NORMSINV × monto × riesgo × √días, igual que tus hojas de clase."),
     h("div", { style: "margin-top:10px" }, h("span", { class: "badge " + (usIsLive() ? "fuente" : "manual") }, usIsLive() ? "EUA: actualización automática" : "EUA: semilla incluida (Google Finance, hasta 10-nov-2026)"))));
   const addRow = h("div", { class: "panel" }, h("h2", null, "Emisoras en el portafolio"));
   const mxOpt = NOTA_MX().filter((k) => !NOTA.sel.includes(aid("MX", k))).map((k) => [aid("MX", k), k + " · " + aName(aid("MX", k))]);
   const usOpt = NOTA_US().filter((k) => !NOTA.sel.includes(aid("US", k))).map((k) => [aid("US", k), k + " · " + aName(aid("US", k))]);
-  let addv = ""; const add = (id) => { if (!id) return; NOTA.sel.push(id); delete NOTA.w[id]; NOTA.w = {}; notaSave(); renderView(); };
+  let addv = ""; const add = (id) => { if (!id) return; N2.selAuto = false; n2Save(); NOTA.sel.push(id); delete NOTA.w[id]; NOTA.w = {}; notaSave(); renderView(); };
   addRow.append(h("div", { class: "controls" },
     field("Agregar mexicana", h("select", { onchange: (e) => add(e.target.value) }, h("option", { value: "" }, "elegir…"), mxOpt.map(([v, t]) => h("option", { value: v }, t))), "add-mx"),
     field("Agregar de EUA", h("select", { onchange: (e) => add(e.target.value) }, h("option", { value: "" }, "elegir…"), usOpt.map(([v, t]) => h("option", { value: v }, t))), "add-us"),
@@ -2052,8 +2053,8 @@ function pageNotaCap() {
     { t: "Último precio", f: (r) => nf(r.last.close, 2) }, { t: "Fecha", l: 1, f: (r) => r.last.date }, { t: "Rend. prom. diario", f: (r) => pf(r.avg, 3) }, { t: "σ diaria", f: (r) => pf(r.sd, 3) }, { t: NOTA.anual ? "σ anualizada" : "σ usada", f: (r) => pf(r.sdu, 2) },
     { t: "Beta (COVAR/VAR)", f: (r) => nf(r.beta, 2) }, { t: "Beta publicada", f: (r) => (BETA_PUB[r.key] != null && r.mkt === "US" ? nf(BETA_PUB[r.key], 2) : "—") }, { t: "Correl. vs bench.", f: (r) => nf(r.rho, 2) },
     { t: "Rend. esperado hist. (horizonte)", f: (r) => pf(r.hist, 2) }, { t: "Supuesto propio (%)", f: (r) => pctIn(NOTA.ov[r.id] != null ? NOTA.ov[r.id] : r.hist, (v) => { NOTA.ov[r.id] = v; notaSave(); renderView(); }, { w: 70 }) },
-    { t: "Peso (%)", f: (r) => pctIn(r.w, (v) => { NOTA.w[r.id] = v; notaSave(); renderView(); }, { w: 70 }) }, { t: "Monto", f: (r) => money(r.w * m.cap, 0) },
-    { t: "", f: (r) => h("button", { class: "sm", title: "Quitar", onclick: () => { NOTA.sel = NOTA.sel.filter((x) => x !== r.id); NOTA.w = {}; notaSave(); renderView(); } }, "✕") }], c.rows));
+    { t: "Peso (%)", f: (r) => pctIn(r.w, (v) => { N2.pm = "manual"; n2Save(); c.rows.forEach((x) => { NOTA.w[x.id] = x.w; }); NOTA.w[r.id] = v; notaSave(); renderView(); }, { w: 70 }) }, { t: "Monto", f: (r) => money(r.w * m.cap, 0) },
+    { t: "", f: (r) => h("button", { class: "sm", title: "Quitar", onclick: () => { N2.selAuto = false; n2Save(); NOTA.sel = NOTA.sel.filter((x) => x !== r.id); NOTA.w = {}; notaSave(); renderView(); } }, "✕") }], c.rows));
   addRow.append(h("div", { class: "cap" }, "Beta calculada: COVAR(benchmark, activo)/VAR(benchmark) sobre la ventana elegida. La «beta publicada» (Investing) es de referencia: usa otra ventana y frecuencia. Rend. esperado = promedio diario × horizonte, salvo supuesto propio."));
   page.append(addRow);
   const ok = Math.abs(c.sw - 1) < 1e-6;
@@ -2073,7 +2074,7 @@ function pageNotaCap() {
 let FX_LIVE = null;
 const N2_LS = LS + "nota2_v1";
 const N2 = (() => {
-  const d = { fw: { IPC: 0.5, NQ: 0.5 }, pos: "LONG", gar: "BONDES F P ≤ 1 año", aim: "clase", comA: 0.04, taxA: 0.25, comNQ: 0.08, taxNQ: 0.12, confF: 0.99, diasF: 1, otm: 0.05, ala: 0.05, stop: 0.05, usdSig: 0.10, z: 1,
+  const d = { nAct: null, pm: "igual", selAuto: true, subAuto: true, entero: true, estrAuto: true, lote: 100, fw: { IPC: 0.5, NQ: 0.5 }, pos: "LONG", gar: "BONDES F P ≤ 1 año", aim: "clase", comA: 0.04, taxA: 0.25, comNQ: 0.08, taxNQ: 0.12, confF: 0.99, diasF: 1, otm: 0.05, ala: 0.05, stop: 0.05, usdSig: 0.10, z: 1,
     q: { edad: 30, exp: 1, perd: 15, ingr: 1, liq: 1, meta: 1 }, bs: { tipo: "call", S: null, K: null, mk: null } };
   const s = safeLS.get(N2_LS); if (s && typeof s === "object") for (const k of Object.keys(s)) if (k in d) d[k] = typeof d[k] === "object" && !Array.isArray(d[k]) && s[k] ? { ...d[k], ...s[k] } : s[k];
   return d;
@@ -2185,9 +2186,10 @@ function futSim(monto, data = futData()) {
   const dir = N2.pos === "LONG" ? 1 : -1, zs = ZS(); const rows = [];
   for (const f of NFUT) {
     const w = N2.fw[f.k] || 0; if (!f.sim || w <= 0) continue; const d = data[f.k]; const inv = monto * w, rate = f.usd ? N2.comNQ : N2.comA, tax = f.usd ? N2.taxNQ : N2.taxA;
-    const nc = inv * (1 + (f.usd ? N2.comNQ : 0)) / d.usadaMx, com = inv * rate;
+    const ncTeo = inv * (1 + (f.usd ? N2.comNQ : 0)) / d.usadaMx, nc = N2.entero === false ? ncTeo : Math.floor(ncTeo + 1e-9), com = nc > 0 ? (N2.entero === false ? inv * rate : nc * d.usadaMx * rate / (f.usd ? 1 + N2.comNQ : 1)) : 0;
     const sc = zs.map((z) => { const ST = d.nivel * (1 + (d.drift ? d.mu * NOTA.dias : 0) + z * d.sd * sqrtD()); const gp = dir * ((ST - d.nivel) / f.tick) * f.vt * nc * d.fxc; const imp = gp > 0 ? gp * tax : 0; return { ST, gp, com, imp, net: gp - com - imp }; });
-    rows.push({ f, d, w, inv, nc, com, sc, nominal: nc * d.valor * d.fxc, apal: inv > 0 ? (nc * d.valor * d.fxc) / inv : 0, aimTot: nc * d.usadaMx, minNet: Math.min(...sc.map((x) => x.net)) });
+    const libre = Math.max(0, inv - nc * d.usadaMx / (f.usd ? 1 + N2.comNQ : 1)), maxPerd = Math.max(0, -Math.min(...sc.map((x) => x.gp))), llamada = Math.max(0, maxPerd - nc * d.usadaMx);
+    rows.push({ f, d, w, inv, nc, ncTeo, libre, maxPerd, llamada, com, sc, nominal: nc * d.valor * d.fxc, apal: inv > 0 ? (nc * d.valor * d.fxc) / inv : 0, aimTot: nc * d.usadaMx, minNet: Math.min(...sc.map((x) => x.net)) });
   }
   const tot = [0, 1, 2].map((i) => rows.reduce((s, r) => s + r.sc[i].net, 0));
   return { rows, tot, aimTot: rows.reduce((s, r) => s + r.aimTot, 0), monto };
@@ -2204,7 +2206,7 @@ const garDesc = () => (GAR.find((x) => x[0] === N2.gar) || GAR.find((x) => x[0] 
 
 /* ---------- opciones dentro de la nota ---------- */
 function optSim(monto, C = optCtx()) {
-  const st = stratByName(NOTA.estr, C), zs = ZS(); const primaMx = st.prima * C.fx; const units = primaMx !== 0 ? Math.floor(monto / Math.abs(primaMx)) : 0;
+  const st = stratByName(NOTA.estr, C), zs = ZS(); const primaMx = st.prima * C.fx; const lote = N2.lote || 100; const units = primaMx !== 0 ? (N2.entero === false ? Math.floor(monto / Math.abs(primaMx)) : Math.floor(monto / (Math.abs(primaMx) * lote)) * lote) : 0;
   const sc = zs.map((z) => { const ST = priceScen(C.S, C.mu, C.sd, z), u = st.net(ST); return { ST, unit: u, res: u * units * C.fx, ret: st.prima !== 0 ? u / Math.abs(st.prima) : 0 }; });
   return { C, st, units, primaMx, sc, tot: sc.map((x) => x.res), gastado: units * Math.abs(primaMx) };
 }
@@ -2213,7 +2215,7 @@ let _capM = null;
 function capMemo() { const k = JSON.stringify([NOTA.sel, NOTA.lb, NOTA.anual, NOTA.dias, NOTA.w, NOTA.ov, usIsLive()]); if (_capM && _capM.k === k) return _capM.v; const v = capCalc(); _capM = { k, v }; return v; }
 const nMontosP = (p) => { const krf = NOTA.inv * p.krf, riesgo = NOTA.inv - krf, cap = riesgo * p.cap, der = riesgo * p.der, fut = der * p.fut, opc = der * p.opc; return { krf, riesgo, cap, der, fut, opc }; };
 /* ---------- cálculo integral de la nota para un perfil ---------- */
-function calcNota(pn) {
+function calcNota_o(pn) {
   const p = NOTA.perfiles[pn], m = nMontosP(p), rf = rfSel(), c = capMemo(), zs = ZS(), data = futData();
   const krf = [0, 1, 2].map(() => m.krf * rf.rend);
   const cap = zs.map((z) => m.cap * (c.er + z * c.sigP * sqrtD()));
@@ -2230,7 +2232,7 @@ const noteWarn = (t, cls = "warn") => h("div", { class: "note " + cls }, t);
 const chk = (v) => (v ? h("span", { class: "up" }, "SÍ") : h("span", { class: "down" }, "NO"));
 
 /* ======================= PÁGINA N4: FUTUROS ======================= */
-function pageNotaFut() {
+function pageNotaFut_o() {
   const page = h("div", { class: "page" }), data = futData(), m = nMontos(), sim = futSim(m.fut, data), d0 = garDesc();
   page.append(heroN("Futuros: 10 contratos, márgenes y escenarios", "Catálogo de 10 contratos (MexDer y CME) con tamaño, tick, vencimiento y AIM. El margen inicial (AIM) es la garantía, no el costo del activo. Elige los contratos de la nota y su reparto; la ganancia/pérdida se calcula por escenario."));
   const ctl = h("div", { class: "panel" }, h("h2", null, "Parámetros"), h("div", { class: "controls" },
@@ -2272,7 +2274,7 @@ function pageNotaFut() {
 }
 
 /* ======================= PÁGINA N5: OPCIONES ======================= */
-function pageNotaOpc() {
+function pageNotaOpc_o() {
   const page = h("div", { class: "page" }), C = optCtx(), m = nMontos(), os = optSim(m.opc, C);
   page.append(heroN("Opciones: estrategias con CALL y PUT", "14 estrategias (long y short) con primas calculadas con Black-Scholes. El subyacente es el que elegiste en el perfil de la nota. Elige la estrategia de la nota y revisa pérdida máxima, ganancia máxima, break-even y la gráfica al vencimiento."));
   const subs = SUBS_ALL();
@@ -2339,7 +2341,7 @@ function pageNotaBS() {
 }
 
 /* ======================= PÁGINA N7: ESCENARIOS ======================= */
-function pageNotaEsc() {
+function pageNotaEsc_o() {
   const page = h("div", { class: "page" }), R = calcNota(NOTA.perfil), m = R.m;
   page.append(heroN("Escenarios: optimista, neutral y adverso", "La nota completa (renta fija + capitales + futuros + opciones) valuada en tres escenarios. El escenario mueve cada precio ± z desviaciones estándar del horizonte; z es editable."));
   page.append(h("div", { class: "panel" }, h("div", { class: "controls" }, field("Desviaciones estándar del escenario (z)", numIn(N2.z, (v) => v > 0 && n2Set("z", v), { w: 80 }), "e-z"), field("Perfil", seg(PERFILES.map((x) => [x, x[0] + x.slice(1).toLowerCase()]), NOTA.perfil, (v) => notaSet("perfil", v)), "e-perfil"),
@@ -2361,7 +2363,7 @@ function pageNotaEsc() {
 }
 
 /* ======================= PÁGINA N8: NOTA ESTRUCTURADA ======================= */
-function pageNotaNota() {
+function pageNotaNota_o() {
   const page = h("div", { class: "page" }), R = calcNota(NOTA.perfil), m = R.m, c = R.c;
   page.append(heroN("La nota estructurada: composición final", "El capital se reparte entre renta fija, mercado de capitales, futuros y opciones según el perfil. Todo cambia al modificar las variables del perfil del inversionista."));
   const items = [["Renta fija (KRF)", m.krf, "#0A1B33"], ["Capitales", m.cap, "#1F4E8C"], ["Futuros", m.fut, "#F28C28"], ["Opciones", m.opc, "#8A9BB0"]];
@@ -2552,7 +2554,7 @@ function qScore() {
 const chipsOf = (opts, val, on) => h("div", { class: "chips" }, opts.map(([v, t]) => h("button", { class: "chip" + (String(v) === String(val) ? " on" : ""), onclick: () => on(v) }, t)));
 const optCards = (opts, val, on) => h("div", { class: "optc" }, opts.map(([v, t, d]) => h("div", { class: "opt" + (v === val ? " on" : ""), tabindex: 0, onclick: () => on(v), onkeydown: (e) => { if (e.key === "Enter") on(v); } }, h("b", null, t), d ? h("span", null, d) : null)));
 function wzBody(i) {
-  const set = (k, v) => { NOTA[k] = v; notaSave(); renderView(); }, setq = (k, v) => { N2.q[k] = v; n2Save(); renderView(); }; const b = h("div");
+  const set = (k, v) => { NOTA[k] = v; if (k === "perfil") { applySel(true); } notaSave(); renderView(); }, setq = (k, v) => { N2.q[k] = v; n2Save(); renderView(); }; const b = h("div");
   if (i === 0) { b.append(h("h2", null, "¿Cuánto quieres invertir?"), h("p", { class: "q" }, "Es el capital que se repartirá entre renta fija, capitales, futuros y opciones."), h("div", { class: "row" }, field("Monto en pesos mexicanos", numIn(NOTA.inv, (v) => v > 0 && set("inv", v), { w: 170 }), "w-inv")), chipsOf([[100000, "$100 mil"], [500000, "$500 mil"], [1000000, "$1 millón"], [2000000, "$2 millones"], [5000000, "$5 millones"]], NOTA.inv, (v) => set("inv", +v))); }
   if (i === 1) { const manual = NOTA.instr !== "AUTOMÁTICO"; const near = (() => { const o = NOTA.instr; NOTA.instr = "AUTOMÁTICO"; const r = rfSel(); NOTA.instr = o; return r; })(); b.append(h("h2", null, "¿A qué plazo?"), h("p", { class: "q" }, "El horizonte define el instrumento de renta fija, la volatilidad del periodo y el vencimiento de futuros y opciones."), h("div", { class: "row" }, field("Horizonte en días", numIn(NOTA.dias, (v) => { if (v >= 1) { NOTA.instr = "AUTOMÁTICO"; set("dias", Math.round(v)); } }, { w: 110 }), "w-dias")),
     chipsOf([[28, "28 días"], [91, "91 días (trimestre)"], [182, "182 días (semestre)"], [364, "364 días (1 año)"]], NOTA.dias, (v) => { NOTA.instr = "AUTOMÁTICO"; set("dias", +v); }), h("div", { class: "note", style: "margin-top:14px" }, `Con ${NOTA.dias} días, el instrumento de renta fija más cercano es ${near.nombre} (${pf(near.tasa, 2)} anual).` + (manual ? ` Tenías elegido ${NOTA.instr} manualmente; al cambiar el plazo se vuelve a selección automática.` : ""))); }
@@ -2565,26 +2567,253 @@ function wzBody(i) {
     h("div", { class: "note ok" }, `Puntaje de riesgo: ${nf(sc.s * 100, 0)}/100 → perfil más cercano: ${sc.near}.`)); }
   if (i === 3) { const sc = qScore(); const aplicar = () => { for (const k of ["krf", "cap", "der", "fut", "opc"]) NOTA.perfiles.PERSONALIZADO[k] = +sc.mix(k).toFixed(4); NOTA.perfil = "PERSONALIZADO"; notaSave(); renderView(); };
     b.append(h("h2", null, "Tu perfil y tu objetivo"), h("p", { class: "q" }, `Según tus respuestas, tu perfil más cercano es ${sc.near}. Puedes usar uno de los tres base o el personalizado.`),
-      optCards([["CONSERVADOR", "Conservador", "Prioriza preservar el capital; mayor peso en renta fija."], ["MODERADO", "Moderado", "Equilibrio entre estabilidad, crecimiento y riesgo."], ["AGRESIVO", "Agresivo", "Acepta más volatilidad por un rendimiento potencialmente mayor."], ["PERSONALIZADO", "Personalizado (según tus respuestas)", `Renta fija ${pf(sc.mix("krf"), 0)} · derivados ${pf(sc.mix("der"), 0)} del capital en riesgo`]], NOTA.perfil, (v) => { if (v === "PERSONALIZADO") aplicar(); else set("perfil", v); }),
+      optCards([["CONSERVADOR", "Conservador", "Prioriza preservar el capital; mayor peso en renta fija."], ["MODERADO", "Moderado", "Equilibrio entre estabilidad, crecimiento y riesgo."], ["AGRESIVO", "Agresivo", "Acepta más volatilidad por un rendimiento potencialmente mayor."], ["PERSONALIZADO", "Personalizado (según tus respuestas)", `Renta fija ${pf(sc.mix("krf"), 0)} · derivados ${pf(sc.mix("der"), 0)} del capital en riesgo`]], NOTA.perfil, (v) => { if (v === "PERSONALIZADO") { aplicar(); applySel(true); notaSave(); renderView(); } else set("perfil", v); }),
       h("div", { class: "row", style: "margin-top:16px" }, field("Objetivo de rendimiento en el horizonte (%)", pctIn(NOTA.obj, (v) => set("obj", v), { w: 90 }), "w-obj"), field("Confianza del VaR", selIn([[0.9, "90%"], [0.95, "95%"], [0.99, "99%"]], NOTA.conf, (v) => set("conf", +v)), "w-conf"))); }
-  if (i === 4) { const sug = { OPTIMISTA: "CALL LONG", NEUTRAL: "BUTTERFLY LONG", ADVERSO: "COLLAR" }[NOTA.cond];
+  if (i === 4) { const sug = SUG(NOTA.cond, NOTA.sub);
     b.append(h("h2", null, "¿Qué esperas del mercado?"), h("p", { class: "q" }, "Tu expectativa propone la estrategia de opciones y la posición en futuros; puedes cambiarlas abajo."),
-      optCards([["OPTIMISTA", "Optimista", "Espero alzas: conviene posición larga y compra de calls."], ["NEUTRAL", "Neutral", "Espero un mercado lateral: butterfly o straddle."], ["ADVERSO", "Adverso", "Espero bajas: coberturas con puts, collar o futuros cortos."]], NOTA.cond, (v) => { NOTA.estr = { OPTIMISTA: "CALL LONG", NEUTRAL: "BUTTERFLY LONG", ADVERSO: "COLLAR" }[v]; N2.pos = v === "ADVERSO" ? "SHORT" : "LONG"; n2Save(); set("cond", v); }),
-      h("div", { class: "row", style: "margin-top:16px" }, field("Estrategia con opciones", selIn(OPC_NAMES, NOTA.estr, (v) => set("estr", v)), "w-estr"), field("Posición en futuros", seg([["LONG", "Larga"], ["SHORT", "Corta"]], N2.pos, (v) => n2Set("pos", v)), "w-pos"),
-        h("button", { class: "btn2", onclick: () => { NOTA.estr = sug; N2.pos = NOTA.cond === "ADVERSO" ? "SHORT" : "LONG"; notaSave(); n2Save(); renderView(); } }, "Usar la sugerida: " + sug))); }
-  if (i === 5) { const mx = NOTA.sel.some((x) => x.startsWith("MX:")), us = NOTA.sel.some((x) => x.startsWith("US:")), cur = mx && us ? "AMBOS" : mx ? "MX" : "US"; const defMX = ["MX:CEMEXCPO", "MX:BIMBOA", "MX:PE&OLES", "MX:WALMEX", "MX:GFNORTEO"], defUS = ["MSFT", "EBAY", "CSCO", "GT", "KMB", "MNST", "ADBE", "AAPL", "CROX", "AMZN", "COST"].map((x) => "US:" + x);
-    const pick = (v) => { NOTA.sel = v === "MX" ? defMX : v === "US" ? defUS : [...defMX, ...defUS]; NOTA.w = {}; if (!NOTA.sel.includes(NOTA.sub) && !(v !== "US" && NOTA.sub.startsWith("MX:"))) NOTA.sub = NOTA.sel[0]; notaSave(); renderView(); };
-    b.append(h("h2", null, "¿En qué mercados?"), h("p", { class: "q" }, "Elige dónde quieres tener las acciones. Después puedes agregar o quitar emisoras y cambiar los pesos en el módulo de capitales."),
+      optCards([["OPTIMISTA", "Optimista", "Espero alzas: conviene posición larga y compra de calls."], ["NEUTRAL", "Neutral", "Espero un mercado sin dirección clara: butterfly, strangle o straddle según la volatilidad del activo."], ["ADVERSO", "Adverso", "Espero bajas: coberturas con puts, collar o futuros cortos."]], NOTA.cond, (v) => { NOTA.estr = SUG(v, NOTA.sub); N2.estrAuto = true; N2.pos = v === "ADVERSO" ? "SHORT" : "LONG"; n2Save(); set("cond", v); }),
+      h("div", { class: "row", style: "margin-top:16px" }, field("Estrategia con opciones", selIn(OPC_NAMES, NOTA.estr, (v) => { N2.estrAuto = false; n2Save(); set("estr", v); }), "w-estr"), field("Posición en futuros", seg([["LONG", "Larga"], ["SHORT", "Corta"]], N2.pos, (v) => n2Set("pos", v)), "w-pos"),
+        h("button", { class: "btn2", onclick: () => { NOTA.estr = sug; N2.estrAuto = true; N2.pos = NOTA.cond === "ADVERSO" ? "SHORT" : "LONG"; notaSave(); n2Save(); renderView(); } }, "Usar la sugerida: " + sug)),
+      h("p", { class: "cap" }, sugWhy(NOTA.cond, NOTA.sub) + " La estrategia se vuelve a ajustar cuando eliges el subyacente en el siguiente paso."), futChips()); }
+  if (i === 5) { if (N2.estrAuto !== false) { NOTA.estr = SUG(NOTA.cond, NOTA.sub); notaSave(); } const mx = NOTA.sel.some((x) => x.startsWith("MX:")), us = NOTA.sel.some((x) => x.startsWith("US:")), cur = mx && us ? "AMBOS" : mx ? "MX" : "US"; const defMX = ["MX:CEMEXCPO", "MX:BIMBOA", "MX:PE&OLES", "MX:WALMEX", "MX:GFNORTEO"], defUS = ["MSFT", "EBAY", "CSCO", "GT", "KMB", "MNST", "ADBE", "AAPL", "CROX", "AMZN", "COST"].map((x) => "US:" + x);
+    const pick = (v) => { N2.selAuto = true; NOTA.sel = perfilSel(NOTA.perfil, v); NOTA.w = {}; if (!NOTA.sel.includes(NOTA.sub) && !(v !== "US" && NOTA.sub.startsWith("MX:"))) NOTA.sub = NOTA.sel[0]; notaSave(); renderView(); };
+    b.append(h("h2", null, "¿En qué mercados?"), h("p", { class: "q" }, "Elige el mercado. Las emisoras se seleccionan según tu perfil: menor volatilidad para conservador, mayor para agresivo. Después puedes agregar, quitar o cambiar pesos en el módulo de capitales."),
       optCards([["MX", "México (BMV/BIVA)", "Benchmark: IPC."], ["US", "Estados Unidos (NASDAQ)", "Benchmark: NASDAQ Composite; se convierte con el FIX."], ["AMBOS", "México y EUA", "Mayor diversificación por mercado y moneda."]], cur, pick),
-      h("div", { class: "row", style: "margin-top:16px" }, field("Subyacente para las opciones", selIn(SUBS_ALL(), NOTA.sub, (v) => set("sub", v)), "w-sub"))); }
+      h("p", { class: "cap", style: "margin-top:10px" }, selPerfilInfo(), " ", NOTA.sel.map((x) => aparse(x)[1]).join(", ") + "."), selReset(), divControls(),
+      h("div", { class: "row", style: "margin-top:16px" }, field("Subyacente para las opciones", selIn(SUBS_ALL(), NOTA.sub, (v) => { NOTA.sub = v; N2.subAuto = false; if (N2.estrAuto !== false) { NOTA.estr = SUG(NOTA.cond, v); N2.pos = NOTA.cond === "ADVERSO" ? "SHORT" : "LONG"; n2Save(); } set("sub", v); }), "w-sub")), h("p", { class: "cap" }, "Estrategia con opciones para este subyacente: " + NOTA.estr + (N2.estrAuto !== false ? " (ajustada a su volatilidad)" : " (elegida por ti)") + "."), assetCard(NOTA.sub)); }
   if (i === 6) { const r = rfSel(); b.append(h("h2", null, "Renta fija: la base de la nota"), h("p", { class: "q" }, "Automático elige el CETES con el plazo más cercano a tu horizonte. También puedes fijar otro instrumento."),
     optCards([["AUTOMÁTICO", "Automático", `Hoy elegiría ${r.nombre} (${pf(r.tasa, 2)} anual).`], ...NOTA.rf.inst.map((x) => [x.n, x.n, RF_RIESGO[x.n][4]])], NOTA.instr, (v) => set("instr", v)), h("div", { class: "note warn", style: "margin-top:14px" }, "Ningún instrumento gubernamental está libre de todo riesgo: hay riesgo de mercado, inflación y reinversión. La nota no promete protección de capital.")); }
-  if (i === 7) { const R = calcNota(NOTA.perfil), m = R.m; b.append(h("h2", null, "Tu propuesta"), h("p", { class: "q" }, `Perfil ${NOTA.perfil.toLowerCase()} · ${money(NOTA.inv, 0)} · ${NOTA.dias} días`),
+  if (i === 7) { const R = calcNota(NOTA.perfil), m = R.m; b.append(h("h2", null, "Tu propuesta"), viabBanner(viab()), h("p", { class: "q" }, `Perfil ${NOTA.perfil.toLowerCase()} · ${money(NOTA.inv, 0)} · ${NOTA.dias} días`),
     h("div", { style: "display:flex;height:26px;border-radius:3px;overflow:hidden;margin-bottom:12px" }, [m.krf, m.cap, m.fut, m.opc].map((v, k) => h("div", { style: `flex:${Math.max(v, 1)};background:${COMP_COL[k]}`, title: ["Renta fija", "Capitales", "Futuros", "Opciones"][k] + " " + pf(v / NOTA.inv, 1) }))),
     table([{ t: "Componente", l: 1, f: (r) => r[0] }, { t: "Monto", f: (r) => money(r[1], 0) }, { t: "%", f: (r) => pf(r[1] / NOTA.inv, 1) }], [["Renta fija", m.krf], ["Capitales", m.cap], ["Futuros", m.fut], ["Opciones", m.opc]]),
     h("div", { class: "kpis", style: "margin-top:14px" }, ESC_N.map((e, k) => kpi(e, pf(R.ret[k], 2), money(R.tot[k], 0), sgn(R.ret[k]))), kpi("VaR total", money(R.varTot, 0), pf(R.varTot / NOTA.inv, 1) + " de la inversión", "down")),
-    h("div", { class: "note " + (R.ok[1] ? "ok" : "warn"), style: "margin-top:14px" }, R.ok[1] ? `En el escenario neutral la nota cumple tu objetivo de ${pf(NOTA.obj, 1)}.` : `En el escenario neutral la nota no alcanza tu objetivo de ${pf(NOTA.obj, 1)}: ajusta el perfil, el horizonte o el objetivo.`)); }
+    h("div", { class: "note " + (R.ok[1] ? "ok" : "warn"), style: "margin-top:14px" }, R.ok[1] ? `En el escenario neutral la nota cumple tu objetivo de ${pf(NOTA.obj, 1)}.` : `En el escenario neutral la nota no alcanza tu objetivo de ${pf(NOTA.obj, 1)}: ajusta el perfil, el horizonte o el objetivo.`), assetCard(NOTA.sub)); }
   return b;
+}
+/* ===== v3: viabilidad, análisis del subyacente, contratos enteros, estrés ===== */
+const _asCache = new Map();
+function assetStats(id) {
+  const ck = id + "|" + NOTA.lb; if (_asCache.has(ck)) return _asCache.get(ck);
+  let out = null;
+  try {
+    const bars = aBars(id);
+    if (bars && bars.length > 60) {
+      const c = bars.map((b) => b.close), n = c.length, r = []; for (let i = 1; i < n; i++) r.push(c[i] / c[i - 1] - 1);
+      const sig = stdS(r.slice(-252)) * Math.sqrt(252), sig60 = stdS(r.slice(-60)) * Math.sqrt(252);
+      const sma = (k) => (n >= k ? mean(c.slice(-k)) : null), P = c[n - 1], s50 = sma(50), s200 = sma(200);
+      let g = 0, l = 0; r.slice(-14).forEach((x) => { if (x > 0) g += x; else l -= x; }); const rsi = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+      const w = c.slice(-252), hi = Math.max(...w), lo = Math.min(...w); let pk = w[0], dd = 0; w.forEach((x) => { pk = Math.max(pk, x); dd = Math.min(dd, x / pk - 1); });
+      out = { id, P, date: bars[n - 1].date, sig, sig60, ratio: sig60 / sig, s50, s200, rsi, hi, lo, pos: hi > lo ? (P - lo) / (hi - lo) : 0.5, r3: n > 64 ? P / c[n - 64] - 1 : null, r12: n > 253 ? P / c[n - 253] - 1 : null, dd };
+    }
+  } catch (e) { out = null; }
+  _asCache.set(ck, out); return out;
+}
+const riesgoAct = (sig) => (sig < 0.25 ? "BAJO" : sig < 0.40 ? "MEDIO" : "ALTO");
+function riesgoPerfil(pn) { const p = NOTA.perfiles[pn || NOTA.perfil]; const d = p ? p.der : 0.5; return d >= 0.65 ? "ALTO" : d <= 0.3 ? "BAJO" : "MEDIO"; }
+function SUG(cond, id) {
+  const a = assetStats(id || NOTA.sub), sig = a ? a.sig : 0.3;
+  if (cond === "OPTIMISTA") return "CALL LONG";
+  if (cond === "ADVERSO") return sig >= 0.40 ? "COLLAR" : "FLOOR";
+  return sig < 0.25 ? "BUTTERFLY LONG" : sig < 0.40 ? "STRANGLE LONG" : "STRADDLE LONG";
+}
+function sugWhy(cond, id) {
+  const a = assetStats(id || NOTA.sub); if (!a) return "";
+  const nm = aparse(id || NOTA.sub)[1], sg = pf(a.sig, 1), e = SUG(cond, id);
+  if (cond === "OPTIMISTA") return `${nm} tiene σ anual de ${sg}: con expectativa alcista, la compra de call limita la pérdida a la prima.`;
+  if (cond === "ADVERSO") return a.sig >= 0.40 ? `${nm} es muy volátil (σ ${sg}): el put solo es caro, así que el collar financia la protección vendiendo un call.` : `${nm} tiene volatilidad moderada o baja (σ ${sg}): el put (floor) sale relativamente barato.`;
+  return a.sig < 0.25 ? `${nm} es poco volátil (σ ${sg}): un straddle o strangle rara vez superaría sus break-evens, por eso conviene butterfly (gana si el precio se queda cerca del strike).` : a.sig < 0.40 ? `${nm} tiene volatilidad media (σ ${sg}): el strangle cuesta menos que el straddle y todavía captura movimientos fuertes.` : `${nm} es muy volátil (σ ${sg}): el straddle compra esa volatilidad y sus break-evens son alcanzables.`;
+}
+function probGan(st, C) {
+  const T = NOTA.dias / 365, v = C.v, sq = v * Math.sqrt(T); let p = 0; const dz = 0.02;
+  for (let z = -5; z <= 5; z += dz) { const ST = C.S * Math.exp(-0.5 * v * v * T + sq * z); if (st.net(ST) > 0) p += Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * dz; }
+  return Math.min(1, p);
+}
+function stratFit(estr, a) {
+  if (!a) return null; const s = a.sig;
+  if ((estr === "STRADDLE LONG" || estr === "STRANGLE LONG") && s < 0.25) return `Advertencia: ${estr} en un activo poco volátil (σ ${pf(s, 1)}) paga primas altas para un movimiento que rara vez ocurre. Un butterfly encaja mejor.`;
+  if ((estr === "STRADDLE SHORT" || estr === "STRANGLE SHORT") && s >= 0.40) return `Advertencia: ${estr} vende volatilidad con pérdida ilimitada en un activo muy volátil (σ ${pf(s, 1)}).`;
+  if (estr === "BUTTERFLY LONG" && s >= 0.40) return `Advertencia: BUTTERFLY LONG en un activo muy volátil (σ ${pf(s, 1)}) tiene poca probabilidad de ganar; conviene straddle o strangle.`;
+  return null;
+}
+function fundResumen(id) {
+  const key = aparse(id)[1], out = []; let per = [];
+  try { per = fundOf(key).filter((p) => p.periodType === "anual"); } catch (e) { per = []; }
+  const L = per[per.length - 1], Pv = per[per.length - 2];
+  if (L && L.values) { const v = L.values, u = Pv && Pv.values; const cr = (a, b) => (a != null && b != null && b !== 0 ? a / b - 1 : null);
+    if (v.ingresos != null) out.push(["Ingresos " + L.periodEnd.slice(0, 4), nf(v.ingresos / 1, 0) + " mill. " + (L.currency || ""), u ? "crec. " + pf(cr(v.ingresos, u.ingresos), 1) : ""]);
+    if (v.utilidad_neta != null) out.push(["Utilidad neta", nf(v.utilidad_neta, 0) + " mill.", u ? "crec. " + pf(cr(v.utilidad_neta, u.utilidad_neta), 1) : ""]);
+    if (v.utilidad_neta != null && v.ingresos) out.push(["Margen neto", pf(v.utilidad_neta / v.ingresos, 1), ""]);
+    if (v.upa != null) out.push(["UPA", nf(v.upa, 2), u && u.upa ? "crec. " + pf(cr(v.upa, u.upa), 1) : ""]); }
+  const cs = CONS_RAW[key]; const a = assetStats(id);
+  if (cs) out.push(["Consenso de analistas", String(cs.rec).toUpperCase() + " (" + cs.n + ")", "P. objetivo " + nf(cs.obj, 2) + (a ? " (" + pf(cs.obj / a.P - 1, 1) + " vs precio)" : "")]);
+  const dv = DIV_RAW[key]; if (dv && a) { const lim = new Date(a.date); lim.setDate(lim.getDate() - 365); const y = dv.filter(([d]) => new Date(d) >= lim).reduce((s, [, x]) => s + x, 0); if (y > 0) out.push(["Dividendos 12 m", nf(y, 2) + " por acción", pf(y / a.P, 2) + " de rendimiento"]); }
+  return out;
+}
+function assetCard(id, compact) {
+  const a = assetStats(id), nm = aparse(id)[1]; const box = h("div", { class: "panel", style: "margin-top:16px" });
+  box.append(h("h2", null, "Análisis del subyacente: " + nm + " · " + aName(id)));
+  if (!a) { box.append(h("div", { class: "note" }, "Sin histórico suficiente para analizar este subyacente.")); return box; }
+  const rc = riesgoAct(a.sig), rp = riesgoPerfil(), ord = { BAJO: 0, MEDIO: 1, ALTO: 2 }, dif = ord[rc] - ord[rp];
+  const tend = a.s200 == null ? "—" : a.P > a.s50 && a.s50 > a.s200 ? "ALCISTA (precio > SMA50 > SMA200)" : a.P < a.s50 && a.s50 < a.s200 ? "BAJISTA (precio < SMA50 < SMA200)" : "MIXTA";
+  box.append(h("div", { class: "kpis" }, kpi("Volatilidad anual (252 ses.)", pf(a.sig, 1), "riesgo " + rc), kpi("Volatilidad últimos 60 d", pf(a.sig60, 1), a.ratio > 1.2 ? "volatilidad elevada vs su promedio" : a.ratio < 0.8 ? "volatilidad comprimida" : "en línea con su promedio"), kpi("Precio", nf(a.P, 2), a.date), kpi("Riesgo del perfil", riesgoPerfil(), NOTA.perfil.toLowerCase())));
+  box.append(noteWarn(dif === 0 ? `El nivel de riesgo del activo (${rc}) coincide con el de tu perfil.` : dif > 0 ? `Este activo es más riesgoso (${rc}) que tu perfil (${rp}). Considera uno de menor volatilidad.` : `Este activo es menos riesgoso (${rc}) que tu perfil (${rp}). Podrías elegir uno más volátil si buscas más rendimiento.`, dif === 0 ? "ok" : "warn"));
+  if (!compact) { box.append(h("h3", null, "Análisis técnico"), table([{ t: "Indicador", l: 1, f: (r) => r[0] }, { t: "Valor", f: (r) => r[1] }, { t: "Lectura", l: 1, f: (r) => r[2] }], [
+    ["Tendencia", tend, a.s50 ? "SMA50 " + nf(a.s50, 2) + (a.s200 ? " · SMA200 " + nf(a.s200, 2) : "") : ""],
+    ["RSI (14)", nf(a.rsi, 0), a.rsi > 70 ? "sobrecompra" : a.rsi < 30 ? "sobreventa" : "zona neutral"],
+    ["Posición en rango 52 sem.", pf(a.pos, 0), "mín " + nf(a.lo, 2) + " · máx " + nf(a.hi, 2)],
+    ["Rendimiento 3 m / 12 m", (a.r3 != null ? pf(a.r3, 1) : "—") + " / " + (a.r12 != null ? pf(a.r12, 1) : "—"), ""],
+    ["Caída máxima (12 m)", pf(a.dd, 1), "peor retroceso desde un máximo"]]));
+    const fr = fundResumen(id); box.append(h("h3", null, "Análisis fundamental"), fr.length ? table([{ t: "Concepto", l: 1, f: (r) => r[0] }, { t: "Dato", f: (r) => r[1] }, { t: "Detalle", l: 1, f: (r) => r[2] }], fr) : h("div", { class: "note" }, "Sin estados financieros ni consenso cargados para este subyacente.")); }
+  const C = optCtx(), st = stratByName(NOTA.estr, C), pg = probGan(st, C), fit = stratFit(NOTA.estr, a);
+  box.append(h("h3", null, "Estrategia y subyacente"), h("p", { class: "cap" }, sugWhy(NOTA.cond, id) + ` Sugerida: ${SUG(NOTA.cond, id)}. Estrategia actual: ${NOTA.estr}, con probabilidad estimada de utilidad al vencimiento de ${pf(pg, 0)} (lognormal con σ usada, sin deriva).`));
+  if (fit) box.append(noteWarn(fit));
+  const ids = SUBS_ALL().map((x) => x[0]).filter((x) => x !== id), band = { BAJO: 0.18, MEDIO: 0.32, ALTO: 0.52 }[rp];
+  const alt = ids.map((x) => [x, assetStats(x)]).filter((x) => x[1] && riesgoAct(x[1].sig) === rp).sort((p, q) => Math.abs(p[1].sig - band) - Math.abs(q[1].sig - band)).slice(0, 4);
+  if (!compact && alt.length) box.append(h("h3", null, "Subyacentes acordes a tu perfil (" + rp + ")"), h("div", { class: "btns" }, alt.map(([x, y]) => h("button", { class: "btn2", onclick: () => { NOTA.sub = x; if (N2.estrAuto !== false) NOTA.estr = SUG(NOTA.cond, x); notaSave(); n2Save(); renderView(); } }, aparse(x)[1] + " · vol. " + pf(y.sig, 0)))));
+  return box;
+}
+function viab(pn) {
+  pn = pn || NOTA.perfil; const R = calcNota(pn), m = R.m, why = [], need = [], alerts = []; let nivel = "si"; const lote = N2.lote || 100;
+  const frac = NOTA.inv > 0 ? m.fut / NOTA.inv : 0;
+  if (m.fut > 0 && R.fu.rows.length) {
+    const ab = R.fu.rows.filter((r) => r.nc >= 1);
+    R.fu.rows.forEach((r) => { if (r.nc < 1) { why.push(`${r.f.n}: con ${money(r.inv, 0)} asignados no alcanza 1 contrato (garantía ≈ ${money(r.d.usadaMx, 0)} por contrato).`); need.push(r.d.usadaMx / (r.f.usd ? 1 + N2.comNQ : 1) / (r.w * frac)); } else if (r.llamada > 0) alerts.push(`${r.f.n}: en el escenario adverso la pérdida (${money(r.maxPerd, 0)}) supera la garantía depositada; posible llamada de margen de ${money(r.llamada, 0)}.`); });
+    if (!ab.length) nivel = "no"; else if (ab.length < R.fu.rows.length) nivel = "parcial";
+  }
+  if (m.opc > 0 && R.op.units < lote) { why.push(`Opciones: ${money(m.opc, 0)} no alcanzan para 1 lote de ${lote} unidades (prima ≈ ${money(Math.abs(R.op.primaMx) * lote, 0)} por lote).`); need.push(Math.abs(R.op.primaMx) * lote / (m.opc / NOTA.inv)); if (nivel === "si") nivel = "parcial"; }
+  const libre = R.fu.rows.reduce((s, r) => s + (r.libre || 0), 0); if (libre > 0 && nivel !== "no") alerts.push(`Capital de futuros sin invertir por contratos enteros: ${money(libre, 0)} (rinde 0 en el modelo).`);
+  const minTotal = need.length ? Math.ceil(Math.max(...need) / 1000) * 1000 : null;
+  return { nivel, why, alerts, minTotal, R };
+}
+function viabBanner(v) {
+  if (v.nivel === "si" && !v.alerts.length) return h("div", { class: "note ok", style: "margin-bottom:12px" }, h("b", null, "Viabilidad operativa: "), "con contratos enteros y lotes de opciones, la estructura es ejecutable con este monto.");
+  const box = h("div", { class: "note warn", style: "margin-bottom:12px;border-left:4px solid " + (v.nivel === "no" ? "#C0392B" : "#F28C28") });
+  box.append(h("b", null, v.nivel === "no" ? "ADVERTENCIA: con este monto no es viable estructurar la nota tal como está." : v.nivel === "parcial" ? "ADVERTENCIA: la estructura solo se ejecuta parcialmente con este monto." : "Alertas operativas"));
+  const ul = h("ul", { style: "margin:6px 0 0 18px" }); [...v.why, ...v.alerts].forEach((x) => ul.append(h("li", null, x))); box.append(ul);
+  if (v.minTotal) box.append(h("p", { style: "margin:8px 0 0" }, "Monto mínimo aproximado para ejecutar todos los componentes con este perfil: ", h("b", null, money(v.minTotal, 0)), ". Puedes continuar y ajustar monto, perfil o contratos después.", " ", h("button", { class: "btn2", onclick: () => { NOTA.inv = v.minTotal; notaSave(); renderView(); } }, "Usar ese monto")));
+  const abiertos = v.R.fu.rows.filter((r) => r.nc >= 1).map((r) => r.f.k);
+  if (v.nivel === "parcial" && abiertos.length && abiertos.length < v.R.fu.rows.length) box.append(h("p", { style: "margin:8px 0 0" }, "Otra opción: concentrar el capital de futuros en los contratos que sí se pueden abrir (" + abiertos.join(", ") + "). ", h("button", { class: "btn2", onclick: () => { N2.fw = Object.fromEntries(abiertos.map((k) => [k, 1 / abiertos.length])); n2Save(); renderView(); } }, "Concentrar futuros")));
+  return box;
+}
+/* ---- páginas: se envuelven las originales ---- */
+function pageNotaFut() {
+  const page = pageNotaFut_o(), R = calcNota(NOTA.perfil), rows = R.fu.rows; const p = h("div", { class: "panel" }, h("h2", null, "Contratos enteros, margen y llamadas de margen"));
+  p.append(h("div", { class: "controls" }, field("Contratos", seg([[true, "Enteros (ejecutable)"], [false, "Fraccionados (solo comparación)"]], N2.entero !== false, (v) => n2Set("entero", v)), "f-ent")));
+  p.append(table([{ t: "Contrato", l: 1, f: (r) => r.f.n }, { t: "Teóricos", f: (r) => nf(r.ncTeo, 4) }, { t: "Enteros", f: (r) => nf(r.nc, N2.entero === false ? 4 : 0) }, { t: "Nocional real", f: (r) => money(r.nominal, 0) }, { t: "Garantía usada", f: (r) => money(r.aimTot, 0) }, { t: "% de la posición teórica", f: (r) => (r.ncTeo > 0 ? pf(r.nc / r.ncTeo, 0) : "—") }, { t: "Capital sin invertir", f: (r) => money(r.libre, 0) }, { t: "Pérdida máx. adversa", f: (r) => money(r.maxPerd, 0) }, { t: "Posible llamada de margen", f: (r) => (r.llamada > 0 ? h("span", { class: "down" }, money(r.llamada, 0)) : "no") }], rows));
+  p.append(h("div", { class: "cap" }, "El número teórico es inversión ÷ garantía. Un contrato no se negocia en fracciones: se redondea hacia abajo. El nocional real y el % cubierto muestran la exposición que de verdad se toma (subcobertura si es menor a 100%). La garantía no limita la pérdida: la pérdida adversa puede exceder la garantía y exige capital adicional. Alternativas: contratos de menor tamaño (Mini IPC) o más capital asignado."));
+  const r0 = rows.find((r) => r.nc >= 1); if (r0) { const d = r0.d, dia = d.nivel * d.sd * r0.f.mult * r0.nc * r0.d.fxc, adv = r0.sc[2];
+    p.append(h("h3", null, "Ejemplo completo con contratos enteros: " + r0.f.n), table([{ t: "Concepto", l: 1, f: (x) => x[0] }, { t: "Valor", f: (x) => x[1] }], [["Precio de entrada", nf(d.nivel, 2)], ["Tamaño del contrato", r0.f.tam], ["Contratos", nf(r0.nc, 0)], ["Valor nocional de la posición", money(r0.nominal, 0)], ["Margen inicial (garantía)", money(r0.aimTot, 0)], ["Variación diaria típica (1σ)", money(dia, 0)], ["Precio en escenario adverso", nf(adv.ST, 2)], ["Ganancia/pérdida adversa", money(adv.gp, 0)], ["Comisión e impuestos", money(adv.com + adv.imp, 0)], ["Resultado final adverso", money(adv.net, 0)], ["Capital adicional si hay llamada de margen", money(r0.llamada, 0)]])); }
+  page.append(p); return page;
+}
+function pageNotaOpc() {
+  const page = pageNotaOpc_o(), C = optCtx(), st = stratByName(NOTA.estr, C), os = optSim(nMontos().opc, C), lote = N2.lote || 100;
+  const pr = [0.8, 0.9, 1, 1.1, 1.2].map((k) => C.S * k); [...st.be].forEach((x) => pr.push(x)); pr.sort((a, b) => a - b);
+  const p = h("div", { class: "panel" }, h("h2", null, "Resultado al vencimiento por precio · " + NOTA.estr + " sobre " + aparse(C.id)[1]));
+  p.append(table([{ t: "Precio al vencimiento", f: (x) => nf(x, 2) }, { t: "Call ATM (valor intrínseco)", f: (x) => nf(Math.max(x - C.k0, 0), 2) }, { t: "Put ATM (valor intrínseco)", f: (x) => nf(Math.max(C.k0 - x, 0), 2) }, { t: "Valor de la estrategia", f: (x) => nf(st.pay(x), 2) }, { t: "Prima pagada", f: () => nf(st.prima, 2) }, { t: "Utilidad por unidad", f: (x) => h("span", { class: sgn(st.net(x)) }, nf(st.net(x), 2)) }, { t: "Utilidad de la posición", f: (x) => h("span", { class: sgn(st.net(x)) }, money(st.net(x) * os.units * C.fx, 0)) }], pr));
+  p.append(h("div", { class: "cap" }, `Posición: ${nf(os.units, 0)} unidades (${nf(os.units / lote, 1)} lotes de ${lote}); gasto máximo en primas ${money(os.gastado, 0)}, que es también la pérdida máxima de una posición comprada, antes de costos. Break-evens: ${st.be.map((x) => nf(x, 2)).join(" y ") || "—"}. Si el precio queda cerca del strike, la posición pierde valor temporal (Theta). El tamaño de lote (${lote}) es un supuesto: confírmalo con MexDer/Asigna.`));
+  page.append(p, assetCard(NOTA.sub)); return page;
+}
+function stressRows(R) {
+  const m = R.m, c = R.c, wUS = c.rows.filter((x) => x.mkt === "US").reduce((s, x) => s + x.w, 0) / (c.sw || 1), conf = NOTA.conf, z = E.normInv(conf);
+  const defs = [["Caída de 15% en índices", -0.15, 0, 1], ["Caída de 20% en índices", -0.20, 0, 1], ["Peso se deprecia 10% (índices sin cambio)", 0, 0.10, 1], ["Combinado: índices −20%, peso −10%, σ ×1.5 y baja liquidez", -0.20, 0.10, 1.5]];
+  return defs.map(([n, sh, fx, vm], k) => {
+    const cap = m.cap * ((1 + c.betaP * sh) * (1 + wUS * fx) - 1);
+    let fut = 0; R.fu.rows.forEach((r) => { const f = r.f, dir = N2.pos === "LONG" ? 1 : -1; const gp = dir * ((r.d.nivel * sh) / f.tick) * f.vt * r.nc * r.d.fxc * (f.usd ? 1 + fx : 1); fut += gp - r.com - (gp > 0 ? gp * (f.usd ? N2.taxNQ : N2.taxA) : 0); });
+    const C = R.op.C, ST = C.S * (1 + sh), opc = R.op.st.net(ST) * R.op.units * C.fx;
+    let liq = 0; if (k === 3) liq = -(0.005 * R.fu.rows.reduce((s, r) => s + r.nominal, 0) + 0.10 * R.op.gastado);
+    const tot = R.krf[1] + cap + fut + opc + liq; return { n, cap, fut, opc, liq, tot, ret: tot / NOTA.inv };
+  });
+}
+function pageNotaEsc() {
+  const page = pageNotaEsc_o(), R = calcNota(NOTA.perfil), m = R.m, z = E.normInv(NOTA.conf);
+  const rc = h("div", { class: "panel" }, h("h2", null, "Conciliación del resultado · perfil " + NOTA.perfil.toLowerCase()));
+  const cols = [{ t: "Concepto", l: 1, f: (r) => (r.b ? h("b", null, r[0]) : r[0]) }, ...ESC_N.map((e, i) => ({ t: e, f: (r) => (r.b ? h("b", null, money(r[i + 1], 2)) : money(r[i + 1], 2)) }))];
+  const libre = R.fu.rows.reduce((s, r) => s + (r.libre || 0), 0), sum = [0, 1, 2].map((i) => R.krf[i] + R.cap[i] + R.fu.tot[i] + R.op.tot[i]);
+  rc.append(table(cols, [["Capital inicial", NOTA.inv, NOTA.inv, NOTA.inv], ["Renta fija (KRF)", ...R.krf], ["Capitales", ...R.cap], ["Futuros (neto de comisiones e impuestos)", ...R.fu.tot], ["Opciones", ...R.op.tot], Object.assign(["Resultado neto (suma de componentes)", ...sum], { b: 1 }), Object.assign(["Valor final = capital + resultado", ...sum.map((x) => NOTA.inv + x)], { b: 1 })]));
+  rc.append(h("div", { class: "cap" }, `Verificación: Σ componentes − resultado total = ${money(sum[0] - R.tot[0] + sum[1] - R.tot[1] + sum[2] - R.tot[2], 2)}. Rendimiento: ${sum.map((x) => pf(x / NOTA.inv, 4)).join(" / ")}. Todas las cifras se muestran con centavos y se calculan sin redondeos intermedios. Capital de futuros sin invertir por contratos enteros: ${money(libre, 0)} (incluido en el capital, sin rendimiento).`));
+  page.append(rc);
+  const sr = stressRows(R), pe = h("div", { class: "panel" }, h("h2", null, "Pruebas de estrés más allá de ±1σ"));
+  pe.append(table([{ t: "Escenario", l: 1, f: (r) => r.n }, { t: "Capitales", f: (r) => money(r.cap, 0) }, { t: "Futuros", f: (r) => money(r.fut, 0) }, { t: "Opciones", f: (r) => money(r.opc, 0) }, { t: "Liquidez", f: (r) => (r.liq ? money(r.liq, 0) : "—") }, { t: "Resultado total", f: (r) => h("b", { class: sgn(r.tot) }, money(r.tot, 0)) }, { t: "Rendimiento", f: (r) => h("span", { class: sgn(r.ret) }, pf(r.ret, 2)) }], sr));
+  const k = z * 1.5, vt = R.varTot, es = vt * (Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) / (1 - NOTA.conf)) / z;
+  pe.append(h("div", { class: "kpis", style: "margin-top:12px" }, kpi("VaR total (" + pf(NOTA.conf, 0) + ")", money(vt, 0), pf(vt / NOTA.inv, 1) + " de la inversión", "down"), kpi("Expected Shortfall (aprox.)", money(es, 0), "pérdida media si se supera el VaR", "down"), kpi("VaR con σ ×1.5", money(vt * 1.5, 0), "alza de volatilidad", "down")));
+  pe.append(h("div", { class: "cap" }, "El VaR no es la pérdida máxima ni la probabilidad de ganar: con " + pf(NOTA.conf, 0) + " de confianza, las pérdidas no deberían superar ese importe en el horizonte bajo los supuestos del modelo; en el " + pf(1 - NOTA.conf, 0) + " restante pueden ser mayores. El Expected Shortfall (aproximado como VaR × φ(z)/((1−α)·z), normalidad) mide la pérdida promedio en esos casos. En el estrés, capitales se mueven con la beta del portafolio (" + nf(R.c.betaP, 2) + ") y el efecto cambiario sobre su parte en EUA; las opciones se valúan a vencimiento con el precio estresado; el escenario combinado suma 0.5% del nocional de futuros y 10% de las primas por costo de cerrar con baja liquidez (supuestos propios)."));
+  page.append(pe); return page;
+}
+function pageNotaNota() {
+  const page = pageNotaNota_o(), v = viab(), R = v.R, m = R.m;
+  const fich = h("div", { class: "panel" }, h("h2", null, "Ficha del producto: qué es y qué no es"));
+  fich.append(h("p", { class: "cap" }, "Es una estrategia de inversión estructurada: un portafolio con base de deuda y componentes de renta variable y derivados, armado a la medida del inversionista. No es un título emitido por una institución con pago contractual."));
+  const adv = R.tot[2];
+  fich.append(table([{ t: "Pregunta", l: 1, f: (r) => r[0] }, { t: "Respuesta", l: 1, f: (r) => r[1] }], [
+    ["¿Quién emite?", "No hay un emisor único. Intervienen el Gobierno Federal (CETES), las emisoras de BMV y NASDAQ, MexDer/Asigna como cámara de compensación de futuros y opciones, y CME para el futuro del NASDAQ 100."],
+    ["¿Qué obligación contractual existe?", "Cada instrumento tiene la suya: el Gobierno paga el valor nominal de CETES a vencimiento y la cámara liquida las ganancias y pérdidas de los derivados. No hay obligación de pagar el rendimiento de la estrategia completa."],
+    ["¿Qué capital está protegido?", `Ninguno. Solo la renta fija (${pf(m.krf / NOTA.inv, 1)} del capital) tiene rendimiento conocido si se mantiene a vencimiento. El resto (${pf(1 - m.krf / NOTA.inv, 1)}) depende del mercado.`],
+    ["¿Qué parte depende del mercado?", `Capitales ${money(m.cap, 0)}, futuros ${money(m.fut, 0)} y opciones ${money(m.opc, 0)}.`],
+    ["¿Qué pasa si los subyacentes pierden?", `En el escenario adverso el resultado total es ${money(adv, 0)}; en un estrés combinado puede ser negativo (ver Escenarios). Los futuros pueden perder más que la garantía depositada.`],
+    ["¿Hay liquidación anticipada?", "Sí, pero con costo: CETES se venden en mercado secundario con riesgo de precio; acciones, futuros y opciones se cierran con posición contraria, sujetos a liquidez y diferenciales."],
+    ["¿Qué costos y restricciones hay?", `Comisión de futuros IPC ${pf(N2.comA, 1)} y NASDAQ ${pf(N2.comNQ, 1)} de la inversión, impuestos sobre ganancias (${pf(N2.taxA, 0)} y ${pf(N2.taxNQ, 0)}), contratos enteros, lotes de opciones, márgenes y posibles llamadas. Intermediación, custodia y spreads no se modelan.`]]));
+  page.insertBefore(viabBanner(v), page.children[1] || null); page.append(fich); return page;
+}
+
+function futChips() {
+  const ks = NFUT.filter((f) => f.sim).map((f) => f.k);
+  return h("div", { style: "margin-top:14px" }, h("h3", null, "Contratos de futuros de la nota"), h("p", { class: "cap" }, "Por defecto se usan IPC y NASDAQ 100 (50/50), los contratos de las hojas de clase. Elige los que quieras: el capital se reparte en partes iguales. Si un contrato no alcanza para 1 entero con el monto asignado, la plataforma te avisa."),
+    h("div", { class: "btns" }, NFUT.filter((f) => f.sim).map((f) => { const on = (N2.fw[f.k] || 0) > 0; return h("button", { class: on ? "cta" : "btn2", title: f.n, onclick: () => { const cur = ks.filter((k) => (N2.fw[k] || 0) > 0), nxt = on ? cur.filter((k) => k !== f.k) : [...cur, f.k]; if (!nxt.length) return; N2.fw = Object.fromEntries(ks.map((k) => [k, nxt.includes(k) ? 1 / nxt.length : 0])); n2Save(); renderView(); } }, f.k + (on ? " ✓" : "")); })));
+}
+/* ===== v4: selección de emisoras según el perfil ===== */
+function mercadoDe(sel) { const mx = sel.some((x) => x.startsWith("MX:")), us = sel.some((x) => x.startsWith("US:")); return mx && us ? "AMBOS" : us ? "US" : "MX"; }
+function perfilSel(pn, mk, nAct) {
+  nAct = nAct === undefined ? N2.nAct : nAct;
+  const rp = riesgoPerfil(pn), key = (a) => (rp === "BAJO" ? a.sig : rp === "ALTO" ? -a.sig : Math.abs(a.sig - 0.30));
+  const rank = (ids, n) => ids.map((id) => [id, assetStats(id)]).filter((x) => x[1]).sort((p, q) => key(p[1]) - key(q[1])).slice(0, n).map((x) => x[0]);
+  const mxAll = Object.keys(REAL_RAW).filter((k) => !US_KEYS.includes(k) && !k.startsWith("__")).map((k) => "MX:" + k);
+  const usAll = ["MSFT", "EBAY", "CSCO", "GT", "KMB", "MNST", "ADBE", "AAPL", "CROX", "AMZN", "COST"].map((x) => "US:" + x);
+  const n = nAct ? Math.max(3, Math.min(20, Math.round(nAct))) : null;
+  if (mk === "MX") return rank(mxAll, n || 10); if (mk === "US") return rank(usAll, Math.min(n || 8, usAll.length));
+  const nm = n ? Math.ceil(n / 2) : 6, nu = n ? Math.min(Math.floor(n / 2), usAll.length) : 6; return [...rank(mxAll, nm), ...rank(usAll, nu)];
+}
+function wFor(sel, mode) {
+  mode = mode || N2.pm || "igual"; if (mode === "manual") return null; if (mode === "igual") return {};
+  const raw = sel.map((id) => { const a = assetStats(id), sg = a ? a.sig : 0.3; return [id, mode === "menos" ? 1 / sg : sg]; }), tot = raw.reduce((x, y) => x + y[1], 0);
+  return Object.fromEntries(raw.map(([id, v]) => [id, v / tot]));
+}
+function applySel(force) {
+  if (N2.selAuto === false) { const w0 = wFor(NOTA.sel); if (w0 && force) { NOTA.w = w0; notaSave(); } return false; }
+  const want = perfilSel(NOTA.perfil, mercadoDe(NOTA.sel)); if (!want.length) return false;
+  const same = want.length === NOTA.sel.length && want.every((x) => NOTA.sel.includes(x));
+  if (same && !force) return false;
+  NOTA.sel = want; NOTA.w = wFor(want) || {}; NOTA.ov = NOTA.ov || {};
+  if (N2.subAuto !== false) { const mxs = want.filter((x) => x.startsWith("MX:")); NOTA.sub = mxs[0] || want[0]; if (N2.estrAuto !== false) NOTA.estr = SUG(NOTA.cond, NOTA.sub); }
+  else if (NOTA.sub.startsWith("US:") && !want.includes(NOTA.sub)) NOTA.sub = want[0];
+  notaSave(); n2Save(); return true;
+}
+let _ensuring = false;
+function ensureSel() { if (_ensuring) return; _ensuring = true; try { applySel(false); } finally { _ensuring = false; } }
+function calcNota(pn) {
+  if (N2.selAuto === false) return calcNota_o(pn);
+  const sv = NOTA.sel, sw = NOTA.w; NOTA.sel = perfilSel(pn, mercadoDe(sv)); NOTA.w = wFor(NOTA.sel) || (pn === NOTA.perfil ? sw : {});
+  try { return calcNota_o(pn); } finally { NOTA.sel = sv; NOTA.w = sw; }
+}
+function selPerfilInfo() {
+  const ss = NOTA.sel.map((id) => assetStats(id)).filter((x) => x).map((x) => x.sig); if (!ss.length) return "";
+  return `Perfil ${NOTA.perfil.toLowerCase()} (riesgo ${riesgoPerfil()}): ${NOTA.sel.length} emisoras con volatilidad anual entre ${pf(Math.min(...ss), 0)} y ${pf(Math.max(...ss), 0)}, ponderadas por igual. ` + (N2.selAuto === false ? "Selección editada por ti." : "Selección automática según tu perfil.");
+}
+function selReset() { return h("button", { class: "btn2", onclick: () => { N2.selAuto = true; n2Save(); applySel(true); renderView(); } }, "Volver a la selección según mi perfil"); }
+function pageNotaCap() {
+  const page = pageNotaCap_o(); const p = h("div", { class: "panel" }, h("h2", null, "Selección de emisoras según el perfil"));
+  p.append(h("p", { class: "cap" }, selPerfilInfo() + " Conservador: las de menor volatilidad; Moderado: volatilidad media; Agresivo: las más volátiles. Si agregas o quitas emisoras, la selección deja de ser automática."), selReset(), divControls());
+  page.insertBefore(p, page.children[1] || null); return page;
+}
+function divControls() {
+  const c = capCalc(), box = h("div", { style: "margin-top:14px" });
+  box.append(h("h3", null, "Diversificación del portafolio de capitales"), h("div", { class: "controls" },
+    field("Número de activos", numIn(NOTA.sel.length, (v) => { if (!(v >= 3)) return; N2.nAct = Math.min(20, Math.round(v)); N2.selAuto = true; n2Save(); applySel(true); renderView(); }, { w: 70 }), "d-n"),
+    field("Ponderación", seg([["igual", "Igual"], ["menos", "Más a las menos volátiles"], ["mas", "Más a las más volátiles"], ["manual", "Manual"]], N2.pm || "igual", (v) => { N2.pm = v; if (v === "manual") c.rows.forEach((x) => { NOTA.w[x.id] = x.w; }); n2Save(); if (v !== "manual") applySel(true); notaSave(); renderView(); }), "d-pm")));
+  box.append(h("p", { class: "cap" }, `De 3 a 20 activos (con ambos mercados se reparte mitad y mitad). Con ${NOTA.sel.length} activos, la volatilidad del portafolio es ${pf(c.sigP * (NOTA.anual ? Math.sqrt(252) : 1), 1)} contra ${pf(c.sigW * (NOTA.anual ? Math.sqrt(252) : 1), 1)} del promedio ponderado de sus volatilidades individuales: beneficio de diversificación ${pf(c.ben, 1)}.`));
+  const sum = c.rows.reduce((x, r) => x + r.w, 0);
+  box.append(table([{ t: "Emisora", l: 1, f: (r) => r.key }, { t: "Vol. diaria", f: (r) => pf(r.sd, 2) }, { t: "Peso", f: (r) => pf(r.w, 1) }], c.rows));
+  if (Math.abs(sum - 1) > 0.001) box.append(noteWarn(`Los pesos suman ${pf(sum, 1)}, no 100%. `), h("button", { class: "btn2", onclick: () => { c.rows.forEach((x) => { NOTA.w[x.id] = x.w / sum; }); notaSave(); renderView(); } }, "Normalizar a 100%"));
+  return box;
 }
 function pageInvertir() {
   const i = WZ.step, last = i === WZ_STEPS.length - 1, m = nMontos(), sc = qScore();
@@ -2824,6 +3053,7 @@ function renderTop() {
     seg(RANGES.map((r) => [r, r]), S.range, (v) => { S.range = v; saveState(); renderAll(); }));
 }
 function renderView() {
+  try { ensureSel(); } catch (e) { console.error(e); }
   const v = $("#view"); v.innerHTML = ""; charts.clear();
   const m = MODS.find((x) => x.id === S.route) || MODS[0];
   try { v.append(m.fn()); } catch (e) { console.error(e); v.append(h("div", { class: "page" }, errBox(e))); }
