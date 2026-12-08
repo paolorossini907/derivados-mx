@@ -463,16 +463,22 @@ function tryCalc(fn, onErr) {
   try { return fn(); } catch (e) { if (onErr) onErr(e); else console.warn(e); return null; }
 }
 async function saveFile(filename, data) {
-  try {
-    const dl = await claude.use("downloads");
-    if (!dl) { toast("La descarga no está disponible en esta vista."); return false; }
-    await dl.save({ filename, data });
-    return true;
-  } catch (e) {
-    if (e && e.code === "declined") return false;
-    toast("No se pudo guardar: " + (e && e.message ? e.message : e));
-    return false;
-  }
+  return (async () => {
+    try {
+      if (typeof claude !== "undefined" && claude && claude.use) {
+        const dl = await claude.use("downloads");
+        if (dl) { await dl.save({ filename, data }); return true; }
+      }
+    } catch (e) { if (e && e.code === "declined") return false; }
+    try {
+      const ext = (filename.split(".").pop() || "").toLowerCase(), types = { pdf: "application/pdf", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", csv: "text/csv;charset=utf-8", json: "application/json", png: "image/png", html: "text/html" };
+      const blob = data instanceof Blob ? data : new Blob([data], { type: types[ext] || "application/octet-stream" });
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = filename; a.style.display = "none"; document.body.append(a); a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
+      return true;
+    } catch (e) { toast("No se pudo guardar: " + (e && e.message ? e.message : e)); return false; }
+  })();
 }
 function field(label, input, id) { return h("div", { class: "field" }, h("label", { for: id }, label), input); }
 function num(id, val, opts = {}) { return h("input", { id, type: "number", value: val, step: opts.step ?? "any", min: opts.min, max: opts.max, "aria-label": opts.label }); }
@@ -2074,7 +2080,7 @@ function pageNotaCap_o() {
 let FX_LIVE = null;
 const N2_LS = LS + "nota2_v1";
 const N2 = (() => {
-  const d = { nAct: null, pm: "igual", selAuto: true, subAuto: true, entero: true, estrAuto: true, lote: 100, fw: { IPC: 0.5, NQ: 0.5 }, pos: "LONG", gar: "BONDES F P ≤ 1 año", aim: "clase", comA: 0.04, taxA: 0.25, comNQ: 0.08, taxNQ: 0.12, confF: 0.99, diasF: 1, otm: 0.05, ala: 0.05, stop: 0.05, usdSig: 0.10, z: 1,
+  const d = { infl: null, nAct: null, pm: "igual", selAuto: true, subAuto: true, entero: true, estrAuto: true, lote: 100, fw: { IPC: 0.5, NQ: 0.5 }, pos: "LONG", gar: "BONDES F P ≤ 1 año", aim: "clase", comA: 0.04, taxA: 0.25, comNQ: 0.08, taxNQ: 0.12, confF: 0.99, diasF: 1, otm: 0.05, ala: 0.05, stop: 0.05, usdSig: 0.10, z: 1,
     q: { edad: 30, exp: 1, perd: 15, ingr: 1, liq: 1, meta: 1 }, bs: { tipo: "call", S: null, K: null, mk: null } };
   const s = safeLS.get(N2_LS); if (s && typeof s === "object") for (const k of Object.keys(s)) if (k in d) d[k] = typeof d[k] === "object" && !Array.isArray(d[k]) && s[k] ? { ...d[k], ...s[k] } : s[k];
   return d;
@@ -2587,7 +2593,7 @@ function wzBody(i) {
     h("div", { style: "display:flex;height:26px;border-radius:3px;overflow:hidden;margin-bottom:12px" }, [m.krf, m.cap, m.fut, m.opc].map((v, k) => h("div", { style: `flex:${Math.max(v, 1)};background:${COMP_COL[k]}`, title: ["Renta fija", "Capitales", "Futuros", "Opciones"][k] + " " + pf(v / NOTA.inv, 1) }))),
     table([{ t: "Componente", l: 1, f: (r) => r[0] }, { t: "Monto", f: (r) => money(r[1], 0) }, { t: "%", f: (r) => pf(r[1] / NOTA.inv, 1) }], [["Renta fija", m.krf], ["Capitales", m.cap], ["Futuros", m.fut], ["Opciones", m.opc]]),
     h("div", { class: "kpis", style: "margin-top:14px" }, ESC_N.map((e, k) => kpi(e, pf(R.ret[k], 2), money(R.tot[k], 0), sgn(R.ret[k]))), kpi("VaR total", money(R.varTot, 0), pf(R.varTot / NOTA.inv, 1) + " de la inversión", "down")),
-    h("div", { class: "note " + (R.ok[1] ? "ok" : "warn"), style: "margin-top:14px" }, R.ok[1] ? `En el escenario neutral la nota cumple tu objetivo de ${pf(NOTA.obj, 1)}.` : `En el escenario neutral la nota no alcanza tu objetivo de ${pf(NOTA.obj, 1)}: ajusta el perfil, el horizonte o el objetivo.`), assetCard(NOTA.sub)); }
+    h("div", { class: "note " + (R.ok[1] ? "ok" : "warn"), style: "margin-top:14px" }, R.ok[1] ? `En el escenario neutral la nota cumple tu objetivo de ${pf(NOTA.obj, 1)}.` : `En el escenario neutral la nota no alcanza tu objetivo de ${pf(NOTA.obj, 1)}: ajusta el perfil, el horizonte o el objetivo.`), h("p", { class: "cap" }, `Rendimiento real (descontando inflación de ${pf(inflAnual(), 2)} anual): optimista ${pf(realDe(R.tot[0] / NOTA.inv), 2)}, neutral ${pf(realDe(R.tot[1] / NOTA.inv), 2)}, adverso ${pf(realDe(R.tot[2] / NOTA.inv), 2)} en ${NOTA.dias} días.`), assetCard(NOTA.sub)); }
   return b;
 }
 /* ===== v3: viabilidad, análisis del subyacente, contratos enteros, estrés ===== */
@@ -2737,7 +2743,7 @@ function pageNotaEsc() {
   const k = z * 1.5, vt = R.varTot, es = vt * (Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) / (1 - NOTA.conf)) / z;
   pe.append(h("div", { class: "kpis", style: "margin-top:12px" }, kpi("VaR total (" + pf(NOTA.conf, 0) + ")", money(vt, 0), pf(vt / NOTA.inv, 1) + " de la inversión", "down"), kpi("Expected Shortfall (aprox.)", money(es, 0), "pérdida media si se supera el VaR", "down"), kpi("VaR con σ ×1.5", money(vt * 1.5, 0), "alza de volatilidad", "down")));
   pe.append(h("div", { class: "cap" }, "El VaR no es la pérdida máxima ni la probabilidad de ganar: con " + pf(NOTA.conf, 0) + " de confianza, las pérdidas no deberían superar ese importe en el horizonte bajo los supuestos del modelo; en el " + pf(1 - NOTA.conf, 0) + " restante pueden ser mayores. El Expected Shortfall (aproximado como VaR × φ(z)/((1−α)·z), normalidad) mide la pérdida promedio en esos casos. En el estrés, capitales se mueven con la beta del portafolio (" + nf(R.c.betaP, 2) + ") y el efecto cambiario sobre su parte en EUA; las opciones se valúan a vencimiento con el precio estresado; el escenario combinado suma 0.5% del nocional de futuros y 10% de las primas por costo de cerrar con baja liquidez (supuestos propios)."));
-  page.append(pe); return page;
+  page.append(pe, realPanel(R)); return page;
 }
 function pageNotaNota() {
   const page = pageNotaNota_o(), v = viab(), R = v.R, m = R.m;
@@ -2752,7 +2758,7 @@ function pageNotaNota() {
     ["¿Qué pasa si los subyacentes pierden?", `En el escenario adverso el resultado total es ${money(adv, 0)}; en un estrés combinado puede ser negativo (ver Escenarios). Los futuros pueden perder más que la garantía depositada.`],
     ["¿Hay liquidación anticipada?", "Sí, pero con costo: CETES se venden en mercado secundario con riesgo de precio; acciones, futuros y opciones se cierran con posición contraria, sujetos a liquidez y diferenciales."],
     ["¿Qué costos y restricciones hay?", `Comisión de futuros IPC ${pf(N2.comA, 1)} y NASDAQ ${pf(N2.comNQ, 1)} de la inversión, impuestos sobre ganancias (${pf(N2.taxA, 0)} y ${pf(N2.taxNQ, 0)}), contratos enteros, lotes de opciones, márgenes y posibles llamadas. Intermediación, custodia y spreads no se modelan.`]]));
-  page.insertBefore(viabBanner(v), page.children[1] || null); page.append(fich); return page;
+  page.insertBefore(viabBanner(v), page.children[1] || null); page.append(realPanel(R), fich); return page;
 }
 
 function futChips() {
@@ -2813,6 +2819,33 @@ function divControls() {
   const sum = c.rows.reduce((x, r) => x + r.w, 0);
   box.append(table([{ t: "Emisora", l: 1, f: (r) => r.key }, { t: "Vol. diaria", f: (r) => pf(r.sd, 2) }, { t: "Peso", f: (r) => pf(r.w, 1) }], c.rows));
   if (Math.abs(sum - 1) > 0.001) box.append(noteWarn(`Los pesos suman ${pf(sum, 1)}, no 100%. `), h("button", { class: "btn2", onclick: () => { c.rows.forEach((x) => { NOTA.w[x.id] = x.w / sum; }); notaSave(); renderView(); } }, "Normalizar a 100%"));
+  return box;
+}
+/* ===== v5: rendimientos nominales y reales (inflación) ===== */
+const inflDato = () => { try { return rf.ind.find((x) => x[0] === "Inflación general (anual)")[1]; } catch (e) { return 0.0375; } };
+const inflAnual = () => (N2.infl != null ? N2.infl : inflDato());
+const inflH = () => Math.pow(1 + inflAnual(), NOTA.dias / 365) - 1;
+const realDe = (r) => (1 + r) / (1 + inflH()) - 1;
+const anualS = (r) => r * 365 / NOTA.dias;
+function realPanel(R) {
+  const m = R.m, ih = inflH(), box = h("div", { class: "panel" }, h("h2", null, "Rendimiento nominal y real (descontando inflación)"));
+  box.append(h("div", { class: "controls" }, field("Inflación anual esperada", pctIn(inflAnual(), (v) => { N2.infl = v; n2Save(); renderView(); }, { w: 80 }), "i-infl"), h("button", { class: "btn2", onclick: () => { N2.infl = null; n2Save(); renderView(); } }, "Usar dato INEGI (" + pf(inflDato(), 2) + ")")));
+  box.append(h("p", { class: "cap" }, `Rendimiento nominal: lo que cambia el valor en pesos. Rendimiento real: lo que cambia el poder de compra: (1 + nominal) ÷ (1 + inflación del periodo) − 1. Inflación del periodo (${NOTA.dias} días): (1 + ${pf(inflAnual(), 2)})^(${NOTA.dias}/365) − 1 = ${pf(ih, 3)}.`));
+  box.append(table([{ t: "Concepto", l: 1, f: (r) => r[0] }, ...ESC_N.map((e, i) => ({ t: e, f: (r) => r[i + 1] }))], [
+    ["Resultado nominal ($)", ...R.tot.map((x) => money(x, 0))],
+    ["Rendimiento nominal del periodo", ...R.tot.map((x) => pf(x / NOTA.inv, 2))],
+    ["Rendimiento nominal anualizado (simple)", ...R.tot.map((x) => pf(anualS(x / NOTA.inv), 2))],
+    ["Inflación del periodo", ...R.tot.map(() => pf(ih, 2))],
+    ["Rendimiento real del periodo", ...R.tot.map((x) => h("b", { class: sgn(realDe(x / NOTA.inv)) }, pf(realDe(x / NOTA.inv), 2)))],
+    ["Rendimiento real anualizado (simple)", ...R.tot.map((x) => pf(anualS(realDe(x / NOTA.inv)), 2))],
+    ["Valor final nominal ($)", ...R.tot.map((x) => money(NOTA.inv + x, 0))],
+    ["Valor final en pesos de hoy ($)", ...R.tot.map((x) => money((NOTA.inv + x) / (1 + ih), 0))],
+    ["Poder de compra perdido por la inflación ($)", ...R.tot.map(() => money(NOTA.inv * ih / (1 + ih), 0))],
+    ["¿Supera a la inflación?", ...R.tot.map((x) => (x / NOTA.inv > ih ? "Sí" : "No"))]]));
+  const comp = [["Renta fija", m.krf, R.krf], ["Capitales", m.cap, R.cap], ["Futuros", m.fut, R.fu.tot], ["Opciones", m.opc, R.op.tot]];
+  box.append(h("h3", null, "Por componente (rendimiento sobre el monto asignado, escenario neutral)"), table([{ t: "Componente", l: 1, f: (r) => r[0] }, { t: "Monto", f: (r) => money(r[1], 0) }, { t: "Nominal", f: (r) => (r[1] ? pf(r[2][1] / r[1], 2) : "—") }, { t: "Real", f: (r) => (r[1] ? pf(realDe(r[2][1] / r[1]), 2) : "—") }, { t: "Real (adverso)", f: (r) => (r[1] ? pf(realDe(r[2][2] / r[1]), 2) : "—") }], comp));
+  const krfN = R.krf[1] / (m.krf || 1);
+  box.append(noteWarn(`La renta fija (${pf(krfN, 2)} en ${NOTA.dias} días) ${krfN > ih ? "supera" : "no alcanza"} la inflación del periodo (${pf(ih, 2)}): su rendimiento real es ${pf(realDe(krfN), 2)}. ${R.tot[2] / NOTA.inv > ih ? "" : "En el escenario adverso el rendimiento total no cubre la inflación: se pierde poder de compra aunque el valor nominal no baje. "}Impuestos y costos de intermediación no están incluidos aquí; reducirían aún más el rendimiento real.`, krfN > ih ? "ok" : "warn"));
   return box;
 }
 function pageInvertir() {
